@@ -40,20 +40,21 @@ def check_rate_limit(client_id: str):
     if client_id not in client_requests:
         client_requests[client_id] = []
 
-    # Keep only requests within last 10 seconds
     client_requests[client_id] = [
         t for t in client_requests[client_id]
         if now - t < WINDOW
     ]
 
     if len(client_requests[client_id]) >= RATE_LIMIT:
+        oldest = min(client_requests[client_id])
+        retry_after = max(1, int(WINDOW - (now - oldest)))
+
         response = JSONResponse(
             status_code=429,
             content={"detail": "Rate limit exceeded"}
         )
 
-        # REQUIRED BY GRADER
-        response.headers["Retry-After"] = "10"
+        response.headers["Retry-After"] = str(retry_after)
 
         return response
 
