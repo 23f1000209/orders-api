@@ -1,5 +1,6 @@
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from typing import Optional
 import time
 
@@ -42,13 +43,14 @@ def check_rate_limit(client_id: str):
     ]
 
     if len(client_requests[client_id]) >= RATE_LIMIT:
-        raise HTTPException(
+        return JSONResponse(
             status_code=429,
-            detail="Rate limit exceeded",
+            content={"detail": "Rate limit exceeded"},
             headers={"Retry-After": "10"}
         )
 
     client_requests[client_id].append(now)
+    return None
 
 
 @app.post("/orders", status_code=201)
@@ -59,7 +61,9 @@ def create_order(
 ):
     global order_counter
 
-    check_rate_limit(x_client_id)
+    rate_limit_response = check_rate_limit(x_client_id)
+    if rate_limit_response:
+        return rate_limit_response
 
     if idempotency_key in idempotency_store:
         response.status_code = 200
@@ -82,7 +86,9 @@ def list_orders(
     cursor: Optional[str] = None,
     x_client_id: Optional[str] = Header("default", alias="X-Client-Id")
 ):
-    check_rate_limit(x_client_id)
+    rate_limit_response = check_rate_limit(x_client_id)
+    if rate_limit_response:
+        return rate_limit_response
 
     start = int(cursor) if cursor else 0
 
